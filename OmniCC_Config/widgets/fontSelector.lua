@@ -197,7 +197,7 @@ function FontSelector:CreateScrollChild()
 	end
 
 	scrollChild:SetWidth(self.scrollFrame:GetWidth())
-	scrollChild:SetHeight(ceil(#buttons / 2) * (BUTTON_HEIGHT + PADDING) - PADDING)
+	scrollChild:SetHeight(max(1, ceil(#buttons / 2) * (BUTTON_HEIGHT + PADDING) - PADDING))
 
 	self.buttons = buttons
 	return scrollChild
@@ -223,7 +223,7 @@ function FontSelector:Load()
 	scrollBar:SetWidth(16)
 	self.scrollBar = scrollBar
 
-	scrollFrame:SetSize(346, 150)
+	scrollFrame:SetPoint('BOTTOMRIGHT', scrollBar, 'BOTTOMLEFT', -4, 0)
 
 	self:SetScript('OnShow', self.OnShow)
 	self:OnShow()

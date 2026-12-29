@@ -85,11 +85,14 @@ end
 --[[ Updaters ]]--
 
 --starts the timer for the given cooldown
-function Timer:Start(start, duration)
+function Timer:Start(start, duration, charges)
 	self.start = start
+	self.charges = tonumber(charges) or 0
+	if self:GetParent() ~= self.cooldown:GetParent() then self:SetParent(self.cooldown:GetParent()) end
+	self:SetFrameLevel(self.cooldown:GetFrameLevel() + 5)
 	self.duration = duration
 	self.enabled = true
-	self.visible = true
+	self.visible = self.cooldown:IsVisible()
 	self.textStyle = nil
 	self.nextUpdate = 0
 
@@ -100,6 +103,7 @@ end
 --stops the timer
 function Timer:Stop()
 	self.start = nil
+	self.charges = nil
 	self.duration = nil
 	self.enabled = nil
 	self.visible = nil
@@ -144,6 +148,7 @@ end
 --update timer text
 --if forceStyleUpdate is true, then update style information even if the periodStyle has yet to change
 function Timer:UpdateText(forceStyleUpdate)
+	if not self.enabled then return self end
 	--if there's time left on the clock, then update the timer text
 	--otherwise stop the timer
 	local remain = self.duration - (GetTime() - self.start)
@@ -185,8 +190,11 @@ function Timer:UpdateText(forceStyleUpdate)
 end
 
 function Timer:UpdateShown()
+	OmniCC:UpdateCooldownModel(self.cooldown)
+	if self.enabled and self.start + self.duration <= GetTime() then return self:Stop() end
 	if self:ShouldShow() then
 		self:Show()
+		self:UpdateText(true)
 	else
 		self:Hide()
 	end
@@ -199,9 +207,13 @@ function Timer:UpdateNativeText()
 	local native = self.cooldown.CooldownText
 	if native and native.Text then
 		if self:IsShown() and self.text:IsShown() then
-			native.Text:Hide()
-		else
-			native.Text:Show()
+			if native.Text:IsShown() then
+				native.Text:Hide()
+				self.hiddenNative = native.Text
+			end
+		elseif self.hiddenNative then
+			self.hiddenNative:Show()
+			self.hiddenNative = nil
 		end
 	end
 
@@ -214,6 +226,7 @@ end
 --retrieves the period style id associated with the given time frame
 --necessary to retrieve text coloring information from omnicc
 function Timer:GetPeriodStyle(s)
+	if self.charges and self.charges > 0 then return 'charging' end
 	if s < SOONISH then
 		return 'soon'
 	elseif s < MINUTEISH then
@@ -230,7 +243,7 @@ function Timer:GetTimeText(s)
 	--show tenths of seconds below tenths threshold
 	local tenths = OmniCC:GetTenthsDuration()
 	if s < tenths then
-		return format('%.1f', s), (s*10 - floor(s*10)) / 10
+		return format('%.1f', math.max(0.1, s)), math.max(0.01, (s*10 - floor(s*10)) / 10)
 	--format text as seconds when at 90 seconds or below
 	elseif s < MINUTEISH then
 		local seconds = round(s)
@@ -332,9 +345,17 @@ end
 --]]
 
 --show the timer if the cooldown is shown
+function Timer:ForAllCooldowns(f)
+	for cooldown in pairs(hooked) do f(cooldown) end
+	for cooldown in pairs(timers) do
+		if not hooked[cooldown] then f(cooldown) end
+	end
+end
+
 local function cooldown_OnShow(self)
 --	print('onshow', self:GetName())
 
+	OmniCC:UpdateCooldownModel(self)
 	local timer = Timer:Get(self)
 	if timer then
 		timer.visible = true
@@ -375,40 +396,42 @@ local function cooldown_Init(self)
 	return self
 end
 
-local function cooldown_OnSetCooldown(self, start, duration)
---	print('onsetcooldown', self:GetName(), start, duration)
+local deferred = setmetatable({}, {__mode = 'k'})
 
-	--don't display cooldown info if the timer is blacklisted
-	if OmniCC:IsBlacklisted(self) then
-		local timer = Timer:Get(self)
-		if timer then
-			timer:Stop()
-		end
+function Timer:TrackCooldown(cooldown, start, duration, charges)
+	OmniCC:UpdateCooldownModel(cooldown)
+	local timer = self:Get(cooldown)
+	if not start or not duration or start <= 0 or duration <= 0 or start + duration <= GetTime() or OmniCC:HasOwnCountdown(cooldown) then
+		deferred[cooldown] = nil
+		if timer then timer:Stop() end
 		return
 	end
 
-	--create timer if it does not exist yet
-	if(not hooked[self]) then
-		cooldown_Init(self)
+	if not hooked[cooldown] then cooldown_Init(cooldown) end
+	if not timer and (duration < OmniCC:GetMinDuration() or OmniCC:IsBlacklisted(cooldown)) then
+		local data = deferred[cooldown] or {}
+		data.start, data.duration, data.charges = start, duration, charges
+		deferred[cooldown] = data
+		return
 	end
 
-	--hide cooldown model as necessary
-	self:SetAlpha(OmniCC:ShowingCooldownModels() and 1 or 0)
+	deferred[cooldown] = nil
+	timer = timer or self:New(cooldown)
+	timer:Start(start, duration, charges)
+end
 
-	--start timer if duration is over the min duration
-	if start > 0 and duration >= OmniCC:GetMinDuration() then
-		(Timer:Get(self) or Timer:New(self)):Start(start, duration)
-	--stop timer
-	else
-		local timer = Timer:Get(self)
-		if timer then
-			timer:Stop()
-		end
+function Timer:RefreshDeferred()
+	for cooldown, data in pairs(deferred) do
+		self:TrackCooldown(cooldown, data.start, data.duration, data.charges)
 	end
 end
 
+local function cooldown_OnSetCooldown(self, start, duration, charges, maxCharges)
+	Timer:TrackCooldown(self, start, duration, (tonumber(maxCharges) or 0) > 1 and charges)
+end
+
 local function cooldown_OnSetHideCountdownNumbers(self, hide)
-	hideNumbers[self] = hide and true or nil
+	hideNumbers[self] = hide and hide ~= 0 and true or nil
 
 	local timer = Timer:Get(self)
 	if timer then
@@ -416,9 +439,15 @@ local function cooldown_OnSetHideCountdownNumbers(self, hide)
 	end
 end
 
-local cooldownMeta = getmetatable(ActionButton1Cooldown).__index
+local cooldownMeta = getmetatable(ActionButton1Cooldown or CreateFrame('Cooldown', nil, UIParent, 'CooldownFrameTemplate')).__index
 
 hooksecurefunc(cooldownMeta, 'SetCooldown', cooldown_OnSetCooldown)
+
+if cooldownMeta.Clear then
+	hooksecurefunc(cooldownMeta, 'Clear', function(cooldown)
+		Timer:TrackCooldown(cooldown)
+	end)
+end
 
 if cooldownMeta.SetHideCountdownNumbers then
 	hooksecurefunc(cooldownMeta, 'SetHideCountdownNumbers', cooldown_OnSetHideCountdownNumbers)

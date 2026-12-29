@@ -13,5 +13,5 @@ end
 
 L.Updated = "Updated to v%s"
 L.None = NONE
-L.Pulse = "Pulse"
-L.Shine = "Shine"
+L.Pulse = GetLocale() == "ruRU" and "Пульсация" or "Pulse"
+L.Shine = GetLocale() == "ruRU" and "Сияние" or "Shine"
