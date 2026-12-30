@@ -139,7 +139,6 @@ OmniCC.ListEditor = ListEditor
 function ListEditor:New(title, parent)
 	local f = self:Bind(CreateFrame('Frame', parent:GetName() .. title, parent, 'OptionsBoxTemplate'))
 	f:SetScript('OnShow', f.Load)
-	f:SetScript('OnSizeChanged', f.OnSizeChanged)
 	
 	f:SetBackdropBorderColor(0.4, 0.4, 0.4)
 	f:SetBackdropColor(0.15, 0.15, 0.15, 0.5)
@@ -197,7 +196,7 @@ do
 			w = w - (self.scrollBar:GetWidth() + 4)
 		end
 		
-		self.scrollFrame:SetSize(w, h)
+		self.scrollFrame:SetSize(max(1, w), max(1, h))
 	end
 end
 
@@ -229,7 +228,6 @@ end
 function ListEditor:CreateScrollChild()
 	local scrollChild = CreateFrame('Frame')
 	scrollChild:SetWidth(self.scrollFrame:GetWidth())
-	self.scrollFrame:SetScrollChild(scrollChild)
 
 	return scrollChild
 end
@@ -263,6 +261,7 @@ function ListEditor:Load()
 	scrollBar:SetPoint('BOTTOMRIGHT', -8, 6)
 	scrollBar:SetWidth(16)
 	self.scrollBar = scrollBar
+	self:SetScript('OnSizeChanged', self.OnSizeChanged)
 	
 	local listButton_OnClick = function(b) self:Select(b:GetValue()) end
 	self.buttons = setmetatable({}, {__index = function(t, k)
@@ -298,7 +297,7 @@ function ListEditor:UpdateList()
 		self.buttons[i]:Hide()
 	end
 
-	local scrollHeight = #items * (BUTTON_HEIGHT + PADDING) - PADDING
+	local scrollHeight = max(1, #items * (BUTTON_HEIGHT + PADDING) - PADDING)
 	local scrollMax = max(scrollHeight - self.scrollFrame:GetHeight(), 0)
 	
 	local scrollBar = self.scrollBar

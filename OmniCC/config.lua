@@ -31,7 +31,7 @@ function OmniCC:PLAYER_LOGIN()
 	SLASH_OmniCC1 = '/omnicc'
 	SLASH_OmniCC2 = '/occ'
 	SlashCmdList['OmniCC'] = function(msg)
-		if LoadAddOn('OmniCC_Config') then
+		if IsAddOnLoaded('OmniCC_Config') or LoadAddOn('OmniCC_Config') then
 			InterfaceOptionsFrame_OpenToCategory(self.GeneralOptions)
 		end
 	end
@@ -68,7 +68,7 @@ end
 local function copyDefaults(tbl, defaults)
 	for k, v in pairs(defaults) do
 		if type(v) == 'table' then
-			tbl[k] = copyDefaults(tbl[k] or {}, v)
+			tbl[k] = copyDefaults(type(tbl[k]) == 'table' and tbl[k] or {}, v)
 		elseif tbl[k] == nil then
 			tbl[k] = v
 		end
@@ -108,6 +108,7 @@ function OmniCC:GetDefaults()
 		tenthsDuration = 0,
 		mmSSDuration = 0,
 		styles = {
+			charging = {r = 0.45, g = 0.85, b = 1, a = 1, scale = 1},
 			soon = {
 				r = 1,
 				g = 0,
@@ -171,7 +172,15 @@ end
 --enable/disable blacklist
 function OmniCC:SetUseBlacklist(enable)
 	self:GetDB().useBlacklist = enable and true or false
+	self:UpdateFilters()
+end
+
+function OmniCC:UpdateFilters()
 	self.Timer:ForAll('UpdateShown')
+	self.Timer:RefreshDeferred()
+	self.Timer:ForAllCooldowns(function(cooldown)
+		if not self.Timer:Get(cooldown) then self:UpdateCooldownModel(cooldown) end
+	end)
 end
 
 function OmniCC:UsingBlacklist()
@@ -185,7 +194,7 @@ end
 
 --adding/removing items to the blacklist
 local function isValidBlacklistPattern(pattern)
-	return pattern and not pattern:match('^%s*$')
+	return type(pattern) == 'string' and not pattern:match('^%s*$') and pcall(string.match, '', pattern)
 end
 
 function OmniCC:AddToBlacklist(patternToAdd)
@@ -199,7 +208,7 @@ function OmniCC:AddToBlacklist(patternToAdd)
 		local blacklist = self:GetBlacklist()
 		table.insert(blacklist, patternToAdd)
 		table.sort(blacklist)
-		self.Timer:ForAll('UpdateShown')
+		self:UpdateFilters()
 
 		for i, pattern in pairs(blacklist) do
 			if pattern == patternToAdd then
@@ -210,22 +219,18 @@ function OmniCC:AddToBlacklist(patternToAdd)
 end
 
 function OmniCC:RemoveFromBlacklist(patternToRemove)
-	if not isValidBlacklistPattern(patternToRemove) then
-		return false
-	end
-
 	local index = self:GetBlacklistIndex(patternToRemove)
 	if index then
 		self:ClearBlacklistCache()
 
 		table.remove(self:GetBlacklist(), index)
-		self.Timer:ForAll('UpdateShown')
+		self:UpdateFilters()
 		return true
 	end
 end
 
 function OmniCC:GetBlacklistIndex(patternToFind)
-	if not isValidBlacklistPattern(patternToFind) then
+	if type(patternToFind) ~= 'string' then
 		return false
 	end
 
@@ -251,7 +256,8 @@ do
 
 		if frameName then
 			for _, pattern in pairs(OmniCC:GetBlacklist()) do
-				if frameName:match(pattern) then
+				local valid, match = pcall(string.match, frameName, pattern)
+				if valid and match then
 					blacklisted = true
 					break
 				end
@@ -262,13 +268,13 @@ do
 		return blacklisted
 	end})
 
-	local function hasOwnText(frame)
-		return (LossOfControlFrame and frame == LossOfControlFrame.Cooldown) or (frame.SetCooldownTimes and frame.Text)
+	function OmniCC:HasOwnCountdown(frame)
+		return frame.noCooldownCount or (LossOfControlFrame and frame == LossOfControlFrame.Cooldown) or (frame.SetCooldownTimes and frame.Text)
 	end
 
 	--returns true if the given frame is blacklisted, and false otherwise
 	function OmniCC:IsBlacklisted(frame)
-		return (self:UsingBlacklist() and blacklistCache[frame]) or frame.noCooldownCount or hasOwnText(frame)
+		return self:HasOwnCountdown(frame) or (self:UsingBlacklist() and blacklistCache[frame])
 	end
 
 	--purges the blacklist cache
@@ -347,7 +353,8 @@ do
 
 		--calculate font scale
 		if self:ScalingText() then
-			fontScale = round(tester:GetWidth()) / round(tester.text:GetStringWidth())
+			local width = round(tester.text:GetStringWidth())
+			fontScale = width > 0 and round(tester:GetWidth()) / width or 1
 		else
 			fontScale = 1
 		end
@@ -376,6 +383,8 @@ end
 --how many seconds, in length, must a cooldown be to show text
 function OmniCC:SetMinDuration(duration)
 	self:GetDB().minDuration = duration or 0
+	self.Timer:ForAll('UpdateShown')
+	self.Timer:RefreshDeferred()
 end
 
 function OmniCC:GetMinDuration()
@@ -432,13 +441,25 @@ function OmniCC:UsingMMSS()
 end
 
 --cooldown model showing/hiding
-local function cooldown_Hide(self, enable)
-	self:SetAlpha(enable and 1 or 0)
+local originalAlpha = setmetatable({}, {__mode = 'k'})
+
+function OmniCC:UpdateCooldownModel(cooldown)
+	if self:ShowingCooldownModels() or self:IsBlacklisted(cooldown) then
+		if originalAlpha[cooldown] ~= nil then
+			if cooldown:GetAlpha() == 0 then cooldown:SetAlpha(originalAlpha[cooldown]) end
+			originalAlpha[cooldown] = nil
+		end
+	else
+		if originalAlpha[cooldown] == nil or cooldown:GetAlpha() ~= 0 then
+			originalAlpha[cooldown] = cooldown:GetAlpha()
+		end
+		cooldown:SetAlpha(0)
+	end
 end
 
 function OmniCC:SetShowCooldownModels(enable)
 	self:GetDB().showCooldownModels = enable and true or false
-	self.Timer:ForAllShownCooldowns(cooldown_Hide, enable)
+	self.Timer:ForAllCooldowns(function(cooldown) self:UpdateCooldownModel(cooldown) end)
 end
 
 function OmniCC:ShowingCooldownModels()
@@ -512,10 +533,6 @@ end
 
 --[[ Compatibility Hacks ]]--
 
---turn off OmniCC_Pulse + OmniCC_Shine
---and also provide something valid to return from CreateClass to prevent user errors
 function OmniCC:CreateClass(...)
-	DisableAddOn('OmniCC_Pulse')
-	DisableAddOn('OmniCC_Shine')
 	return LibStub('Classy-1.0'):New(...)
 end

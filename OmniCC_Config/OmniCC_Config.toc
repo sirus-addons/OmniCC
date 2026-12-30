@@ -1,8 +1,9 @@
-## Interface: 30300
+## Interface: 50400
+## X-SIRUS-VERSION: 1
 ## Title: OmniCC Config
-## Notes: |@Version: 2@|OmniCC's configuration menu
+## Notes: OmniCC's configuration menu
 ## Notes-koKR: OmniCC의 설정 메뉴
-## Author: Tuller
+## Author: Sirus
 ## Dependencies: OmniCC
 ## LoadOnDemand: 1
 embeds.xml

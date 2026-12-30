@@ -21,13 +21,13 @@ function FontOptions:AddWidgets()
 	--add font selector
 	local fontSelector = self:CreateFontSelector(L.Font)
 	fontSelector:SetPoint('TOPLEFT', self, 'TOPLEFT', 16, -72)
-	fontSelector:SetPoint('BOTTOMRIGHT', self, 'BOTTOMRIGHT', -16, 96*2)
+	fontSelector:SetPoint('BOTTOMRIGHT', self, 'BOTTOMRIGHT', -16, 96*2 + BUTTON_SPACING + 16)
 
 	--add color picker
 	local colorPicker = self:CreateColorPickerFrame(L.ColorAndScale)
 	colorPicker:SetPoint('TOPLEFT', fontSelector, 'BOTTOMLEFT', 0, -16)
 	colorPicker:SetPoint('TOPRIGHT', fontSelector, 'BOTTOMRIGHT', 0, -16)
-	colorPicker:SetHeight(20 + BUTTON_SPACING*3)
+	colorPicker:SetHeight(20 + BUTTON_SPACING*4 + 16)
 
 	--add font outline picker
 	local outlinePicker = self:CreateFontOutlinePicker()
@@ -74,6 +74,10 @@ function FontOptions:CreateColorPickerFrame(name)
 	local hours = self:CreateStylePicker('hours', f)
 	hours:SetPoint('TOPLEFT', seconds, 'BOTTOMLEFT', 0, -BUTTON_SPACING)
 	hours:SetPoint('TOPRIGHT', seconds, 'BOTTOMRIGHT', 0, -BUTTON_SPACING)
+
+	local charging = self:CreateStylePicker('charging', f)
+	charging:SetPoint('TOPLEFT', minutes, 'BOTTOMLEFT', 0, -BUTTON_SPACING)
+	charging:SetPoint('TOPRIGHT', minutes, 'BOTTOMRIGHT', 0, -BUTTON_SPACING)
 
 	return f
 end

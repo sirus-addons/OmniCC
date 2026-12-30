@@ -1,13 +1,13 @@
 --[[
 	optionsPanel.lua
-		A bagnon options panel
---]]
+		--]]
 
 local OptionsPanel = LibStub('Classy-1.0'):New('Frame')
 OmniCC.OptionsPanel = OptionsPanel
 
 function OptionsPanel:New(name, parent, title, subtitle, icon)
 	local f = self:Bind(CreateFrame('Frame', name))
+	f:Hide()
 	f.name = title
 	f.parent = parent
 	

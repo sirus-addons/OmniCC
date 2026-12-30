@@ -1,8 +1,9 @@
-## Interface: 30300
+## Interface: 50400
+## X-SIRUS-VERSION: 1
 ## Title: OmniCC
-## Notes: |@Version: 2@|Cooldown count for everything
+## Notes: Cooldown count for everything
 ## Notes-koKR: 모든 것을 위한 쿨다운 카운트
-## Author: Tuller
+## Author: Sirus
 ## Version: 3.0.4
 ## SavedVariables: OmniCCGlobalSettings
 embeds.xml

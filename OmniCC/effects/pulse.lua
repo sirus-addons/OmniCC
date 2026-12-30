@@ -95,14 +95,14 @@ do
 		end
 
 		local icon = frame.icon or frame.Icon
-		if icon and icon.GetTexture then
+		if (type(icon) == 'table' or type(icon) == 'userdata') and icon.GetTexture then
 			return icon
 		end
 
 		local name = frame:GetName()
 		if name then
 			local icon = _G[name .. 'Icon'] or _G[name .. 'IconTexture']
-			if icon and icon.GetTexture then
+			if (type(icon) == 'table' or type(icon) == 'userdata') and icon.GetTexture then
 				return icon
 			end
 		end
