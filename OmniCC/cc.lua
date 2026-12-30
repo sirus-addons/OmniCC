@@ -258,14 +258,18 @@ function Timer:GetTimeText(s)
 		end
 
 		return seconds, s - (seconds - 0.51)
+	end
+
+	local mmSS = OmniCC:GetMMSSDuration()
 	--format text as MM:SS when below the MM:SS threshold
-	elseif s < OmniCC:GetMMSSDuration() then
+	if s < mmSS then
 		local seconds = round(s)
 		return format('%d:%02d', seconds/MINUTE, seconds%MINUTE), s - (seconds - 0.51)
 	--format text as minutes when below an hour
 	elseif s < HOURISH then
 		local minutes = round(s/MINUTE)
-		return minutes .. MINUTE_SUFFIX, minutes > 1 and (s - (minutes*MINUTE - HALFMINUTEISH)) or (s - MINUTEISH)
+		local nextUpdate = minutes > 1 and (s - (minutes*MINUTE - HALFMINUTEISH)) or (s - MINUTEISH)
+		return minutes .. MINUTE_SUFFIX, min(nextUpdate, s - mmSS)
 	--format text as hours when below a day
 	elseif s < DAYISH then
 		local hours = round(s/HOUR)
