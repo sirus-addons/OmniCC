@@ -180,7 +180,7 @@ function GeneralOptions:CreateTenthsSlider()
 		return OmniCC:GetTenthsDuration()
 	end
 	s.GetFormattedText = function(self, value)
-		if value > 1 then
+		if value > 0 then
 			return SECONDS_ABBR:format(value)
 		end
 		return NEVER
