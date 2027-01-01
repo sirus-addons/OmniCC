@@ -1,12 +1,14 @@
 ## Interface: 50400
-## X-SIRUS-VERSION: 2
+## X-SIRUS-VERSION: 3
 ## Title: OmniCC Config
 ## Notes: OmniCC's configuration menu
 ## Notes-koKR: OmniCC의 설정 메뉴
-## Author: Sirus
+## Author: Tuller, Qblolz (Sirus Reborn adaptation)
 ## Dependencies: OmniCC
-## LoadOnDemand: 1
+## X-Sirus-Update: https://github.com/sirus-addons/OmniCC/tree/reborn/OmniCC_Config
 embeds.xml
-localization.xml
-widgets.xml
-panels.xml
+localization\localization.xml
+preview.lua
+themes.lua
+rules.lua
+options.lua

@@ -1,13 +1,15 @@
 ## Interface: 50400
-## X-SIRUS-VERSION: 2
+## X-SIRUS-VERSION: 3
 ## Title: OmniCC
 ## Notes: Cooldown count for everything
 ## Notes-koKR: 모든 것을 위한 쿨다운 카운트
-## Author: Sirus
-## Version: 3.0.4
-## SavedVariables: OmniCCGlobalSettings
+## Author: Tuller, Qblolz (Sirus Reborn adaptation)
+## Version: 10.0.5
+## SavedVariables: OmniCCDB, OmniCC4Config
+## X-Sirus-Update: https://github.com/sirus-addons/OmniCC/tree/reborn/OmniCC
 embeds.xml
-localization.xml
-config.lua
-cc.lua
-effects.xml
+localization\localization.xml
+main.lua
+core\core.xml
+settings\settings.xml
+effects\effects.xml

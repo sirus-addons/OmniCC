@@ -1,122 +1,98 @@
---[[
-	pulse.lua
-		a pulsing effect for when a cooldown completes
---]]
+-- a pulse finish effect
+local AddonName, Addon = ...
+local L = LibStub("AceLocale-3.0"):GetLocale(AddonName)
 
-local Classy = LibStub('Classy-1.0')
-local L = OMNICC_LOCALS
-local PULSE_SCALE = 3
-local PULSE_DURATION = 0.8
+local PULSE_SCALE = 2.5
+local PULSE_DURATION = 0.6
 
---[[
-	The pulse object
---]]
+local PulseEffect = Addon.FX:Create("pulse", L.Pulse, L.PulseTip)
 
-local Pulse = Classy:New('Frame')
+function PulseEffect:Run(cooldown)
+	local parent = cooldown:GetParent()
+	if (not parent) or parent:IsForbidden() then
+		return
+	end
 
-function Pulse:New(parent)
-	local f = self:Bind(CreateFrame('Frame', nil, parent))
-	f:SetAllPoints(parent)
-	f:SetToplevel(true)
-	f:Hide()
+	local icon = Addon:GetButtonIcon(parent)
+	if icon then
+		self:Start(self:Get(parent) or self:Create(parent), icon)
+	end
+end
 
-	f.animation = f:CreatePulseAnimation()
-	f:SetScript('OnHide', f.OnHide)
+function PulseEffect:Start(pulse, icon)
+	if pulse.animation:IsPlaying() then
+		pulse.animation:Stop()
+	end
 
-	local icon = f:CreateTexture(nil, 'OVERLAY')
-	icon:SetPoint('CENTER')
-	icon:SetBlendMode('ADD')
-	icon:SetAllPoints(f)
-	f.icon = icon
+	local r, g, b = icon:GetVertexColor()
+	pulse.icon:SetVertexColor(r, g, b, 0.7)
+	pulse.icon:SetTexture(icon:GetTexture())
+	pulse:Show()
+	pulse.animation:Play()
+end
 
-	return f
+function PulseEffect:Get(owner)
+	return self.effects and self.effects[owner]
 end
 
 do
 	local function animation_OnFinished(self)
 		local parent = self:GetParent()
+
 		if parent:IsShown() then
 			parent:Hide()
 		end
 	end
 
-	function Pulse:CreatePulseAnimation()
-		local g = self:CreateAnimationGroup()
-		g:SetLooping('NONE')
-		g:SetScript('OnFinished', animation_OnFinished)
+	local function pulseFrame_OnHide(self)
+		if self.animation:IsPlaying() then
+			self.animation:Stop()
+		end
 
-		--animation = AnimationGroup:CreateAnimation("animationType" [, "name" [, "inheritsFrom"]])
-		local grow = g:CreateAnimation('Scale')
+		self:Hide()
+	end
+
+	local function pulseFrame_CreateIcon(self)
+		local icon = self:CreateTexture(nil, "OVERLAY")
+		icon:SetBlendMode("ADD")
+		icon:SetAllPoints(self)
+
+		return icon
+	end
+
+	local function pulseFrame_CreateAnimation(self)
+		local group = self:CreateAnimationGroup()
+		group:SetScript("OnFinished", animation_OnFinished)
+
+		local grow = group:CreateAnimation("Scale")
 		grow:SetScale(PULSE_SCALE, PULSE_SCALE)
-		grow:SetOrigin('CENTER', 0, 0)
 		grow:SetDuration(PULSE_DURATION/2)
 		grow:SetOrder(1)
 
-		local shrink = g:CreateAnimation('Scale')
+		local shrink = group:CreateAnimation("Scale")
 		shrink:SetScale(-PULSE_SCALE, -PULSE_SCALE)
-		shrink:SetOrigin('CENTER', 0, 0)
 		shrink:SetDuration(PULSE_DURATION/2)
 		shrink:SetOrder(2)
 
-		return g
-	end
-end
-
-function Pulse:OnHide()
-	self.animation:Finish()
-	self:Hide()
-end
-
-function Pulse:Start(texture)
-	if not self.animation:IsPlaying() then
-		local icon = self.icon
-		local r, g, b = icon:GetVertexColor()
-		icon:SetVertexColor(r, g, b, 0.7)
-		icon:SetTexture(texture:GetTexture())
-
-		self:Show()
-		self.animation:Play()
-	end
-end
-
-
---[[ register effect with OmniCC ]]--
-
-do
-	local pulses = setmetatable({}, {__index = function(t, k)
-		local f = Pulse:New(k)
-		t[k] = f
-		return f
-	end})
-
-	local function getTexture(frame)
-		if not frame then
-			return
-		end
-
-		local icon = frame.icon or frame.Icon
-		if (type(icon) == 'table' or type(icon) == 'userdata') and icon.GetTexture then
-			return icon
-		end
-
-		local name = frame:GetName()
-		if name then
-			local icon = _G[name .. 'Icon'] or _G[name .. 'IconTexture']
-			if (type(icon) == 'table' or type(icon) == 'userdata') and icon.GetTexture then
-				return icon
-			end
-		end
+		return group
 	end
 
-	OmniCC:RegisterEffect{
-		id = 'pulse',
-		name = L.Pulse,
-		Run = function(self, cooldown)
-			local p = cooldown:GetParent()
-			local texture = getTexture(p)
-			if texture then
-				pulses[p]:Start(texture)
-			end
+	function PulseEffect:Create(owner)
+		local pulse = Addon:CreateHiddenFrame("Frame", nil, owner)
+
+		pulse:SetAllPoints(owner)
+		pulse:SetToplevel(true)
+		pulse:SetScript("OnHide", pulseFrame_OnHide)
+		pulse.icon = pulseFrame_CreateIcon(pulse)
+		pulse.animation = pulseFrame_CreateAnimation(pulse)
+
+		local effects = self.effects
+		if effects then
+			effects[owner] = pulse
+		else
+			self.effects = { [owner] = pulse }
 		end
-	}
+
+		return pulse
+	end
 end
